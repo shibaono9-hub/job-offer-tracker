@@ -9,7 +9,7 @@ interface Company {
   id: string;
   name: string;
   category: '本命' | '準本命' | '練習枠';
-  stage: 'カジュアル面談' | '1次面接' | '2次面接' | '最終面接' | '内定';
+  stage: 'カジュアル面談' | '1次面接' | '最終面接' | '内定';
   salary: number;
   workStyle: string;
   industry: string;
@@ -28,6 +28,8 @@ export default function CompanyTracker({ user }: { user: User }) {
     industry: '',
     notes: ''
   });
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     const companiesRef = ref(db, `users/${user.uid}/companies`);
@@ -83,6 +85,40 @@ export default function CompanyTracker({ user }: { user: User }) {
       } catch (error) {
         console.error('Error deleting company:', error);
       }
+    }
+  };
+
+  const openEditModal = (company: Company) => {
+    setEditingCompany(company);
+    setIsModalOpen(true);
+  };
+
+  const closeEditModal = () => {
+    setEditingCompany(null);
+    setIsModalOpen(false);
+  };
+
+  const saveEditCompany = async () => {
+    if (!editingCompany || !editingCompany.name.trim()) {
+      alert('企業名を入力してください');
+      return;
+    }
+
+    try {
+      await set(ref(db, `users/${user.uid}/companies/${editingCompany.id}`), {
+        name: editingCompany.name,
+        category: editingCompany.category,
+        stage: editingCompany.stage,
+        salary: editingCompany.salary,
+        workStyle: editingCompany.workStyle,
+        industry: editingCompany.industry,
+        notes: editingCompany.notes,
+        createdAt: editingCompany.createdAt
+      });
+      closeEditModal();
+    } catch (error) {
+      console.error('Error updating company:', error);
+      alert('企業情報の更新に失敗しました');
     }
   };
 
@@ -167,7 +203,6 @@ export default function CompanyTracker({ user }: { user: User }) {
             >
               <option>カジュアル面談</option>
               <option>1次面接</option>
-              <option>2次面接</option>
               <option>最終面接</option>
               <option>内定</option>
             </select>
@@ -298,23 +333,239 @@ export default function CompanyTracker({ user }: { user: User }) {
                   📝 {company.notes}
                 </p>
               )}
-              <button
-                onClick={() => deleteCompany(company.id)}
+              <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                <button
+                  onClick={() => openEditModal(company)}
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: '#4285f4',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    flex: 1
+                  }}
+                >
+                  ✏️ 編集
+                </button>
+                <button
+                  onClick={() => deleteCompany(company.id)}
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: '#ff6b6b',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    flex: 1
+                  }}
+                >
+                  🗑️ 削除
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 編集モーダル */}
+      {isModalOpen && editingCompany && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '8px',
+            padding: '24px',
+            width: '90%',
+            maxWidth: '500px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ margin: '0 0 20px 0', color: '#333' }}>企業情報を編集</h3>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>企業名 *</label>
+              <input
+                type="text"
+                value={editingCompany.name}
+                onChange={(e) => setEditingCompany({ ...editingCompany, name: e.target.value })}
                 style={{
-                  padding: '8px 12px',
-                  backgroundColor: '#ff6b6b',
+                  width: '100%',
+                  padding: '10px',
+                  marginTop: '4px',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>カテゴリ</label>
+                <select
+                  value={editingCompany.category}
+                  onChange={(e) => setEditingCompany({ ...editingCompany, category: e.target.value as any })}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    marginTop: '4px',
+                    border: '1px solid #ddd',
+                    borderRadius: '4px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  <option>本命</option>
+                  <option>準本命</option>
+                  <option>練習枠</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>選考ステージ</label>
+                <select
+                  value={editingCompany.stage}
+                  onChange={(e) => setEditingCompany({ ...editingCompany, stage: e.target.value as any })}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    marginTop: '4px',
+                    border: '1px solid #ddd',
+                    borderRadius: '4px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  <option>カジュアル面談</option>
+                  <option>1次面接</option>
+                  <option>最終面接</option>
+                  <option>内定</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>年収（万円）</label>
+              <input
+                type="number"
+                value={editingCompany.salary}
+                onChange={(e) => setEditingCompany({ ...editingCompany, salary: Number(e.target.value) })}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginTop: '4px',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>営業スタイル</label>
+              <input
+                type="text"
+                value={editingCompany.workStyle}
+                onChange={(e) => setEditingCompany({ ...editingCompany, workStyle: e.target.value })}
+                placeholder="インバウンド中心 / アウトバウンド中心 など"
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginTop: '4px',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>業界</label>
+              <input
+                type="text"
+                value={editingCompany.industry}
+                onChange={(e) => setEditingCompany({ ...editingCompany, industry: e.target.value })}
+                placeholder="SaaS / AI / キーエンス型 など"
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginTop: '4px',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '4px' }}>メモ</label>
+              <textarea
+                value={editingCompany.notes}
+                onChange={(e) => setEditingCompany({ ...editingCompany, notes: e.target.value })}
+                placeholder="カジュアル面談での印象、気になった点など"
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginTop: '4px',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  minHeight: '80px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <button
+                onClick={closeEditModal}
+                style={{
+                  padding: '10px 20px',
+                  backgroundColor: '#e0e0e0',
+                  color: '#333',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                キャンセル
+              </button>
+              <button
+                onClick={saveEditCompany}
+                style={{
+                  padding: '10px 20px',
+                  backgroundColor: '#4285f4',
                   color: 'white',
                   border: 'none',
                   borderRadius: '4px',
                   cursor: 'pointer',
-                  marginTop: '12px',
-                  fontSize: '12px'
+                  fontSize: '14px',
+                  fontWeight: 'bold'
                 }}
               >
-                🗑️ 削除
+                保存
               </button>
             </div>
-          ))}
+          </div>
         </div>
       )}
     </div>
